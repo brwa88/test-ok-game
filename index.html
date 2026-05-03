@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Okey 51/81 Portal</title>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <style>
+        body { font-family: sans-serif; background: radial-gradient(circle, #2c5e3b, #132a1a); color: white; text-align: center; margin: 0; padding: 0; min-height: 100vh; overflow-x: hidden; }
+        .screen { display: none; padding: 20px; } .active-screen { display: block; }
+        input { padding: 10px; font-size: 16px; border-radius: 5px; border: none; width: 90%; margin-bottom: 10px; box-sizing: border-box; }
+        button { padding: 10px 15px; cursor: pointer; background: linear-gradient(180deg, #4CAF50, #2E7D32); color: white; border: none; border-radius: 5px; font-weight: bold; margin: 5px; transition: transform 0.1s; }
+        button:active { transform: scale(0.95); }
+        button.btn-blue { background: linear-gradient(180deg, #1976d2, #0d47a1); }
+        button.btn-orange { background: linear-gradient(180deg, #f57c00, #e65100); }
+        button.btn-purple { background: linear-gradient(180deg, #8e24aa, #4a148c); }
+        button:disabled { background: #888; cursor: not-allowed; opacity: 0.5; }
+        table { margin: 10px auto; border-collapse: collapse; width: 100%; max-width: 400px; background: rgba(0,0,0,0.4); border-radius: 8px; overflow: hidden; }
+        th, td { padding: 10px; border: 1px solid #555; text-align: center; } th { background: rgba(0,0,0,0.6); }
+
+        #top-banner { display: none; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.8); padding: 10px 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); position: sticky; top: 0; z-index: 100; border-bottom: 2px solid #555; }
+        .banner-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .banner-right { display: flex; align-items: center; gap: 15px; }
+        .profile-pic { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; background: #fff; position: relative; }
+        .credit-badge { background: #FFD700; color: black; font-weight: bold; padding: 5px 10px; border-radius: 20px; text-shadow: 0 1px 0px rgba(255,255,255,0.5); }
+        
+        .frame-gold { border: 4px solid #FFD700 !important; box-shadow: 0 0 15px #FFD700; }
+        .frame-neon { border: 4px solid #00FFFF !important; box-shadow: 0 0 15px #00FFFF, inset 0 0 10px #00FFFF; }
+        .frame-fire { border: 4px solid #ff4500 !important; box-shadow: 0 0 20px #ff4500, inset 0 0 10px #ff0000; animation: pulseRed 1.5s infinite; }
+        .frame-ice { border: 4px solid #add8e6 !important; box-shadow: 0 0 20px #add8e6, inset 0 0 15px #ffffff; }
+        .frame-diamond { border: 4px dashed #e0f7fa !important; box-shadow: 0 0 25px #ffffff, inset 0 0 20px #e0f7fa; }
+        @keyframes pulseRed { 0% { box-shadow: 0 0 10px #ff4500; } 50% { box-shadow: 0 0 25px #ff0000; } 100% { box-shadow: 0 0 10px #ff4500; } }
+
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 200; justify-content: center; align-items: center; }
+        .modal-content { background: #222; padding: 30px; border-radius: 10px; width: 350px; text-align: center; border: 2px solid #444; max-height: 80vh; overflow-y: auto; position: relative; }
+        .market-item { margin: 15px 0; padding: 15px; background: #333; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; }
+        
+        .friend-row { display: flex; justify-content: space-between; align-items: center; background: #333; padding: 10px; border-radius: 5px; margin-bottom: 5px; }
+        .status-dot { height: 12px; width: 12px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+        .dot-online { background-color: #4CAF50; box-shadow: 0 0 5px #4CAF50; }
+        .dot-offline { background-color: #f44336; }
+
+        #invite-popup { display: none; position: fixed; top: 20px; right: 20px; background: rgba(0,0,0,0.9); border: 2px solid gold; padding: 20px; border-radius: 10px; z-index: 300; box-shadow: 0 0 20px rgba(255,215,0,0.5); }
+
+        #players-container { display: flex; justify-content: center; gap: 40px; margin-bottom: 20px; height: 100px; }
+        .player-slot { display: flex; flex-direction: column; align-items: center; }
+        .player-avatar { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; background: #fff; border: 3px solid #555; transition: 0.3s; }
+        .player-name { margin-top: 5px; font-size: 14px; background: rgba(0,0,0,0.6); padding: 2px 8px; border-radius: 10px; }
+        .turn-active { transform: scale(1.2); z-index: 10; box-shadow: 0 0 30px white; }
+
+        .board { display: flex; justify-content: center; gap: 20px; margin-bottom: 20px; align-items: flex-start; }
+        .pile-zone { background: rgba(30,64,40,0.8); padding: 20px; border-radius: 10px; width: 120px; box-shadow: inset 0 0 10px #000; }
+        #public-board { background: rgba(0,0,0,0.4); border: 2px solid #555; border-radius: 10px; padding: 15px; min-height: 120px; width: 600px; display: flex; flex-wrap: wrap; gap: 10px; }
+        .board-group { background: rgba(255,255,255,0.1); padding: 5px; border-radius: 8px; display: flex; gap: 2px; }
+        
+        #rack { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 3px; background: #c19a6b; padding: 15px; border-radius: 10px; min-height: 110px; max-width: 900px; margin: 0 auto; box-shadow: 0 10px 20px rgba(0,0,0,0.5), inset 0 5px 10px rgba(255,255,255,0.2); }
+        #discard-zone { background: rgba(255,0,0,0.1); border: 2px dashed #ff4444; padding: 20px; margin-top: 10px; border-radius: 10px; transition: 0.2s; }
+        #discard-zone.active-discard { background: rgba(255,0,0,0.3); border-color: red; }
+
+        .tile { width: 45px; height: 65px; background: linear-gradient(180deg, #ffffff 0%, #e8e8e8 100%); border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 1px 3px 5px rgba(0,0,0,0.6), inset 0 1px 2px #fff; cursor: pointer; position: relative; transition: transform 0.1s; }
+        .tile .number { font-size: 26px; font-weight: 900; font-family: 'Arial Black', sans-serif; line-height: 1; margin-top: 5px; }
+        .tile .suit { font-size: 14px; margin-top: -2px; }
+        .red { color: #d32f2f; } .blue { color: #1976d2; } .black { color: #212121; } .yellow { color: #fbc02d; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
+        .selected { transform: translateY(-12px); border: 2px solid #4CAF50; box-shadow: 0 5px 15px #4CAF50; }
+        .highlight { border: 3px solid gold; box-shadow: 0 0 15px gold; }
+        .joker-label { position: absolute; top: -5px; right: -5px; background: purple; color: white; font-size: 10px; padding: 2px 5px; border-radius: 5px; font-weight: bold; border: 1px solid white; z-index: 5; }
+
+        .auth-box { background: rgba(0,0,0,0.6); padding: 30px; border-radius: 10px; max-width: 350px; margin: 0 auto; }
+        .matchmaking-box { background: rgba(0,0,0,0.5); padding: 30px; border-radius: 10px; width: 400px; margin: 20px auto; border: 2px solid #555; }
+        .progress-container { width: 100%; background: #222; border-radius: 10px; margin-top: 15px; overflow: hidden; display: block; }
+        .progress-bar { height: 20px; background: linear-gradient(90deg, #4CAF50, #8BC34A); width: 0%; transition: width 1s linear; }
+        .controls-bar { background: #222; padding: 10px; border-radius: 8px; margin: 10px auto; max-width: 900px; display: flex; justify-content: space-between; align-items: center; }
+    </style>
+</head>
+<body>
+
+    <div id="top-banner">
+        <div class="banner-left">
+            <button class="btn-purple" onclick="document.getElementById('market-modal').style.display = 'flex'">🛒 Market</button>
+            <button class="btn-orange" onclick="openRanking()">🏆 Ranking</button>
+            <button class="btn-blue" onclick="openFriends()">👥 Friends</button>
+            <button onclick="showScreen('lobby-screen')">🏠 Quit Match</button>
+        </div>
+        <div class="banner-right">
+            <div id="banner-credits" class="credit-badge">0 Credits</div>
+            <div style="display:flex; align-items:center;">
+                <span class="status-dot dot-online"></span>
+                <div id="banner-name" style="font-weight: bold; font-size: 18px;">Player</div>
+            </div>
+            <img id="banner-pic" class="profile-pic" src="" alt="Avatar">
+        </div>
+    </div>
+
+    <div id="invite-popup">
+        <h3 style="margin: 0 0 10px 0; color: gold;">Game Invite!</h3>
+        <p id="invite-text"></p>
+        <button class="btn-blue" onclick="acceptInvite()">Accept</button>
+        <button style="background: red;" onclick="document.getElementById('invite-popup').style.display='none'">Decline</button>
+    </div>
+
+    <div id="market-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>Cosmetics Market</h2>
+            <div class="market-item"><img src="" class="profile-pic frame-gold market-preview-pic"><div><b>Gold</b><br>50 C</div><button onclick="buyFrame('frame-gold', 50)">Equip</button></div>
+            <div class="market-item"><img src="" class="profile-pic frame-neon market-preview-pic"><div><b>Neon</b><br>100 C</div><button onclick="buyFrame('frame-neon', 100)">Equip</button></div>
+            <div class="market-item"><img src="" class="profile-pic frame-fire market-preview-pic"><div><b>Fire</b><br>150 C</div><button onclick="buyFrame('frame-fire', 150)">Equip</button></div>
+            <div class="market-item"><img src="" class="profile-pic frame-ice market-preview-pic"><div><b>Ice</b><br>200 C</div><button onclick="buyFrame('frame-ice', 200)">Equip</button></div>
+            <div class="market-item"><img src="" class="profile-pic frame-diamond market-preview-pic"><div><b>Diamond</b><br>300 C</div><button onclick="buyFrame('frame-diamond', 300)">Equip</button></div>
+            <button onclick="document.getElementById('market-modal').style.display = 'none'" style="background: red; width: 100%; margin-top: 10px;">Close</button>
+        </div>
+    </div>
+
+    <div id="ranking-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2 style="color: gold;">🏆 Top Players 🏆</h2>
+            <table id="ranking-table">
+                <tr><th>Rank</th><th>Player</th><th>Wins</th></tr>
+                <tbody id="ranking-body"></tbody>
+            </table>
+            <button onclick="document.getElementById('ranking-modal').style.display = 'none'" style="background: red; width: 100%; margin-top: 10px;">Close</button>
+        </div>
+    </div>
+
+    <div id="friends-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>👥 Friends List</h2>
+            <div style="display:flex; gap:5px; margin-bottom:15px;">
+                <input type="text" id="friend-input" placeholder="Username to add..." style="margin:0;">
+                <button class="btn-blue" onclick="addFriend()">Add</button>
+            </div>
+            <div id="friends-list" style="text-align: left; max-height: 200px; overflow-y: auto;"></div>
+            <button onclick="document.getElementById('friends-modal').style.display = 'none'" style="background: red; width: 100%; margin-top: 15px;">Close</button>
+        </div>
+    </div>
+
+    <div id="login-screen" class="screen active-screen" style="padding-top: 50px;">
+        <h1 style="font-size: 3em;">Okey 51 & 81</h1>
+        <div class="auth-box">
+            <input type="text" id="username-input" placeholder="Username">
+            <input type="password" id="password-input" placeholder="Password">
+            <br><button class="btn-blue" onclick="loginNormal()">Login</button> <button onclick="registerNormal()">Register</button>
+            <p id="auth-error" style="color: #ffaaaa; font-size: 14px;"></p>
+            <hr><p>Or play instantly with:</p>
+            <div id="g_id_onload" data-client_id="33656037970-ch27rc46c37tpe3sdrc3bifojm200g7q.apps.googleusercontent.com" data-context="signin" data-ux_mode="popup" data-callback="handleGoogleLogin" data-auto_prompt="false"></div>
+            <div class="g_id_signin" data-type="standard" data-shape="rectangular" data-theme="outline" data-text="signin_with" data-size="large" data-logo_alignment="center"></div>
+        </div>
+    </div>
+
+    <div id="lobby-screen" class="screen">
+        <div class="matchmaking-box">
+            <h2>Select Game Mode</h2>
+            <p>Gather sets to reach the target points to open!</p>
+            <div id="search-buttons">
+                <button class="btn-blue" onclick="startMatchmaking(51)" style="font-size: 1.2em; padding: 15px; width: 45%;">Play 51</button>
+                <button class="btn-orange" onclick="startMatchmaking(81)" style="font-size: 1.2em; padding: 15px; width: 45%;">Play 81</button>
+            </div>
+            <div id="search-ui" style="display: none; margin-top: 20px;">
+                <h3 style="color: gold;">Searching for players...</h3>
+                <p>Found: <span id="players-found-text">1 / 4</span></p>
+                <div class="progress-container"><div id="progress-bar" class="progress-bar"></div></div>
+                <p style="font-size: 12px; color: #aaa; margin-top: 10px;">(Auto-filling with Bots in 20s)</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <div id="players-container"></div>
+        <div style="display: flex; justify-content: center; gap: 20px; align-items: center; margin-bottom: 10px;">
+            <h2 id="status">Connecting...</h2>
+            <div id="game-info"></div>
+        </div>
+        <div class="board">
+            <div class="pile-zone"><h3>Center</h3><p id="deck-count">0</p><button id="btn-draw-center" disabled>Draw 1</button></div>
+            <div id="public-board"></div>
+            <div class="pile-zone"><h3>Discard</h3><div id="top-discard-container" style="height: 65px; margin-bottom:5px; display:flex; justify-content:center;"></div><button id="btn-draw-discard" disabled>Draw 1</button></div>
+        </div>
+        <div class="controls-bar">
+            <div><span style="font-size: 18px;">Selected Points: <b id="point-counter" style="color: gold; font-size: 24px;">0</b></span><span id="target-mode" style="margin-left: 10px; color: #aaa;"></span></div>
+            <div>
+                <button class="btn-blue" onclick="attemptOpen()">⬆️ Open Selected Tiles</button>
+                <button class="btn-purple" onclick="socket.emit('declare_special_win', 'Konkan')">🔥 Konkan</button>
+                <button class="btn-orange" onclick="socket.emit('declare_special_win', 'Full')">🌟 Full</button>
+            </div>
+        </div>
+        <h3>Your Rack</h3><div id="rack"></div>
+        <div id="discard-zone">Drag 1 tile here to Discard & End Turn</div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        let myTurn = false, hasDrawnPhase = false, okeyObj = null, currentGameMode = 51;
+        let selectedTileIds = [], progressInterval = null;
+        let pendingInviteRoom = null;
+
+        function showScreen(id) { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active-screen')); document.getElementById(id).classList.add('active-screen'); }
+
+        function loginNormal() { socket.emit('login_normal', { username: document.getElementById('username-input').value, password: document.getElementById('password-input').value }); }
+        function registerNormal() { socket.emit('register_normal', { username: document.getElementById('username-input').value, password: document.getElementById('password-input').value }); }
+        function handleGoogleLogin(response) { socket.emit('google_login', response.credential); }
+        socket.on('auth_error', (msg) => document.getElementById('auth-error').innerText = msg);
+
+        socket.on('login_success', (profile) => { 
+            document.getElementById('top-banner').style.display = 'flex'; 
+            updateProfileBanner(profile); 
+            showScreen('lobby-screen'); 
+            socket.emit('get_friends');
+        });
+        socket.on('profile_update', (profile) => updateProfileBanner(profile));
+        
+        function updateProfileBanner(profile) {
+            document.getElementById('banner-name').innerText = profile.username; 
+            document.getElementById('banner-credits').innerText = profile.credits + " Credits";
+            let picEl = document.getElementById('banner-pic'); 
+            picEl.src = profile.picture;
+            picEl.className = "profile-pic " + (profile.frame !== 'none' ? profile.frame : ''); 
+            document.querySelectorAll('.market-preview-pic').forEach(img => img.src = profile.picture);
+        }
+
+        // --- FRIENDS & RANKING UI ---
+        function openRanking() { socket.emit('get_ranking'); document.getElementById('ranking-modal').style.display = 'flex'; }
+        socket.on('ranking_data', (data) => {
+            let tbody = document.getElementById('ranking-body'); tbody.innerHTML = '';
+            data.forEach((p, index) => {
+                let medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index+1}`;
+                tbody.innerHTML += `<tr><td>${medal}</td><td>${p.username}</td><td>${p.wins}</td></tr>`;
+            });
+        });
+
+        function openFriends() { socket.emit('get_friends'); document.getElementById('friends-modal').style.display = 'flex'; }
+        function addFriend() { 
+            let name = document.getElementById('friend-input').value; 
+            if(name) { socket.emit('add_friend', name); document.getElementById('friend-input').value = ''; }
+        }
+        socket.on('friends_list', (friends) => {
+            let list = document.getElementById('friends-list'); list.innerHTML = '';
+            if (friends.length === 0) list.innerHTML = '<p style="color:#aaa;">No friends yet.</p>';
+            friends.forEach(f => {
+                let dotClass = f.isOnline ? 'dot-online' : 'dot-offline';
+                let btnHtml = f.isOnline ? `
+                    <button class="btn-blue" style="padding:5px; font-size:12px;" onclick="sendInvite('${f.username}', 51)">Inv 51</button>
+                    <button class="btn-orange" style="padding:5px; font-size:12px;" onclick="sendInvite('${f.username}', 81)">Inv 81</button>
+                ` : '';
+                list.innerHTML += `<div class="friend-row"><div><span class="status-dot ${dotClass}"></span>${f.username}</div><div>${btnHtml}</div></div>`;
+            });
+        });
+
+        // --- INVITE LOGIC ---
+        function sendInvite(username, mode) {
+            socket.emit('invite_friend', { friendUsername: username, mode: mode });
+            document.getElementById('friends-modal').style.display = 'none';
+            showMatchmakingUI(mode); // Show the host that they are waiting for players
+        }
+
+        socket.on('receive_invite', (data) => {
+            pendingInviteRoom = data.roomId;
+            document.getElementById('invite-text').innerText = `${data.from} invited you to play Okey ${data.mode}!`;
+            document.getElementById('invite-popup').style.display = 'block';
+        });
+
+        function acceptInvite() {
+            if (pendingInviteRoom) {
+                document.getElementById('invite-popup').style.display = 'none';
+                showScreen('lobby-screen');
+                showMatchmakingUI(51); // Visual placeholder while connecting
+                socket.emit('accept_invite', pendingInviteRoom);
+            }
+        }
+        socket.on('force_lobby', () => { showScreen('lobby-screen'); resetMatchmakingUI(); });
+
+        function buyFrame(frameId, cost) { socket.emit('buy_frame', frameId, cost); document.getElementById('market-modal').style.display = 'none'; }
+
+        // --- MATCHMAKING UI ---
+        function showMatchmakingUI(mode) {
+            currentGameMode = mode;
+            document.getElementById('search-buttons').style.display = 'none';
+            document.getElementById('search-ui').style.display = 'block';
+            let bar = document.getElementById('progress-bar');
+            bar.style.width = '0%'; let width = 0;
+            clearInterval(progressInterval);
+            progressInterval = setInterval(() => { width += (100 / 20); if (width >= 100) width = 100; bar.style.width = width + '%'; }, 1000);
+        }
+        function resetMatchmakingUI() { clearInterval(progressInterval); document.getElementById('search-buttons').style.display = 'block'; document.getElementById('search-ui').style.display = 'none'; }
+        
+        function startMatchmaking(mode) { showMatchmakingUI(mode); socket.emit('search_game', mode); }
+        socket.on('matchmaking_update', (count) => { document.getElementById('players-found-text').innerText = `${count} / 4`; });
+
+        socket.on('game_started', (data) => {
+            resetMatchmakingUI(); showScreen('game-screen');
+            okeyObj = data.okey; currentGameMode = data.mode;
+            document.getElementById('target-mode').innerText = `(Target: ${data.mode})`;
+            document.getElementById('game-info').innerHTML = `JOKER: <b><span class="${data.okey.color.toLowerCase()}">${data.okey.value}</span></b> | MODE: <b>${data.mode}</b>`;
+        });
+
+        socket.on('message', (msg) => { alert(msg); });
+        socket.on('game_over', (msg) => { alert(msg); showScreen('lobby-screen'); });
+
+        new Sortable(document.getElementById('rack'), { animation: 150, group: 'shared' });
+        new Sortable(document.getElementById('discard-zone'), {
+            group: 'shared', onAdd: function (evt) {
+                if (!myTurn || !hasDrawnPhase) { alert("You must draw a tile first!"); evt.from.appendChild(evt.item); return; }
+                socket.emit('discard_tile', evt.item.dataset.id); evt.item.remove();
+            }
+        });
+
+        socket.on('update_state', (state) => {
+            myTurn = state.isYourTurn; hasDrawnPhase = state.hasDrawn;
+            document.getElementById('deck-count').innerText = `Tiles: ${state.deckCount}`;
+            const statusEl = document.getElementById('status'), btnC = document.getElementById('btn-draw-center'), btnD = document.getElementById('btn-draw-discard');
+            const discardZone = document.getElementById('discard-zone');
+
+            if (myTurn) {
+                if (!hasDrawnPhase) {
+                    statusEl.innerText = "Your Turn: Draw 1 tile"; statusEl.style.color = "gold";
+                    btnC.disabled = false; btnD.disabled = !state.topDiscard; discardZone.classList.remove('active-discard');
+                } else {
+                    statusEl.innerText = "Your Turn: Discard 1 tile"; statusEl.style.color = "#ffaaaa";
+                    btnC.disabled = true; btnD.disabled = true; discardZone.classList.add('active-discard');
+                }
+            } else {
+                statusEl.innerText = "Waiting for opponents..."; statusEl.style.color = "white"; 
+                btnC.disabled = true; btnD.disabled = true; discardZone.classList.remove('active-discard');
+            }
+
+            const pContainer = document.getElementById('players-container'); pContainer.innerHTML = '';
+            if (state.allPlayers) state.allPlayers.forEach(p => {
+                let frameClass = p.frame !== 'none' ? p.frame : ''; let turnClass = p.isTurn ? 'turn-active' : '';
+                pContainer.innerHTML += `<div class="player-slot"><img src="${p.picture}" class="player-avatar ${frameClass} ${turnClass}"><div class="player-name" style="${p.isTurn ? 'color: gold; font-weight: bold;' : ''}">${p.username}</div></div>`;
+            });
+
+            const boardEl = document.getElementById('public-board'); boardEl.innerHTML = '';
+            if (state.board && state.board.length > 0) {
+                state.board.forEach(group => {
+                    let groupDiv = document.createElement('div'); groupDiv.className = 'board-group';
+                    group.tiles.forEach(t => groupDiv.appendChild(createTileElement(t, false)));
+                    boardEl.appendChild(groupDiv);
+                });
+            } else { boardEl.innerHTML = '<div style="width:100%; color:#888; text-align:center; align-self:center;">Melded Cards (Board)</div>'; }
+
+            const topDiscardContainer = document.getElementById('top-discard-container'); topDiscardContainer.innerHTML = '';
+            if (state.topDiscard) topDiscardContainer.appendChild(createTileElement(state.topDiscard, false));
+
+            const rackEl = document.getElementById('rack'); rackEl.innerHTML = '';
+            state.hand.forEach(tile => rackEl.appendChild(createTileElement(tile, true)));
+            calculatePoints();
+        });
+
+        function createTileElement(tile, isSelectable) {
+            const div = document.createElement('div'); 
+            div.className = `tile ${tile.color.toLowerCase()}`;
+            div.dataset.id = tile.id; div.dataset.value = tile.value;
+            let displayVal = tile.isFalseJoker ? "★" : tile.value; let heartSymbol = tile.isFalseJoker ? "" : "&hearts;"; 
+            div.innerHTML = `<div class="number">${displayVal}</div><div class="suit">${heartSymbol}</div>`;
+            if (okeyObj && tile.color === okeyObj.color && tile.value === okeyObj.value && !tile.isFalseJoker) {
+                div.classList.add('highlight'); div.innerHTML += `<div class="joker-label">JOKER</div>`;
+            }
+            if (isSelectable) {
+                if (selectedTileIds.includes(tile.id)) div.classList.add('selected');
+                div.onclick = function() {
+                    this.classList.toggle('selected');
+                    if (this.classList.contains('selected')) selectedTileIds.push(this.dataset.id);
+                    else selectedTileIds = selectedTileIds.filter(id => id !== this.dataset.id);
+                    calculatePoints();
+                };
+            }
+            return div;
+        }
+
+        function calculatePoints() {
+            let sum = 0;
+            document.querySelectorAll('#rack .selected').forEach(el => {
+                let val = parseInt(el.dataset.value);
+                if (isNaN(val)) sum += 0; else if (val >= 10 || val === 1) sum += 10; else sum += val;
+            });
+            let counter = document.getElementById('point-counter');
+            counter.innerText = sum; counter.style.color = sum >= currentGameMode ? "#4CAF50" : "gold";
+        }
+
+        function attemptOpen() {
+            if (selectedTileIds.length === 0) return alert("Select tiles to open first!");
+            socket.emit('open_tiles', selectedTileIds); selectedTileIds = []; 
+        }
+
+        document.getElementById('btn-draw-center').addEventListener('click', () => socket.emit('draw_center'));
+        document.getElementById('btn-draw-discard').addEventListener('click', () => socket.emit('draw_discard'));
+    </script>
+</body>
+</html>
